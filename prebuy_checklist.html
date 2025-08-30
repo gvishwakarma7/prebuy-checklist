@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pre‑Buy Company Checklist</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #121826;
+    --ink: #e6edf3;
+    --muted: #9fb0c3;
+    --accent: #3b82f6;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --border: #1f2a3a;
+    --disabled: #0e1523;
+  }
+  html, body { background: var(--bg); color: var(--ink); margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; }
+  .wrap { max-width: 1100px; margin: 24px auto 96px; padding: 0 16px; }
+  .toolbar {
+    position: sticky; top: 0; background: rgba(11,15,23,0.9); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border); padding: 12px 16px; z-index: 10;
+  }
+  .toolbar-row { display: grid; grid-template-columns: 1fr auto auto auto auto auto auto; gap: 12px; align-items: center; }
+  .toolbar .left { display:flex; gap:10px; align-items:center; }
+  .toolbar input[type=text], .toolbar input[type=date], .toolbar select { background: var(--card); border: 1px solid var(--border); color: var(--ink); padding: 8px 10px; border-radius: 10px; }
+  .btn { background: var(--card); border: 1px solid var(--border); color: var(--ink); padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .stat { font-size: 13px; color: var(--muted); text-align:right; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .level-head { display:flex; align-items:center; gap:10px; margin-bottom: 8px;}
+  .level-title { font-weight: 700; font-size: 18px; }
+  .pill { font-size:12px; color: var(--muted); border:1px solid var(--border); padding:6px 10px; border-radius: 999px;}
+  .group-title { font-weight: 600; font-size: 15px; color: var(--muted); margin: 12px 0 8px; }
+  .item { padding: 8px 0; border-bottom: 1px dashed var(--border); }
+  .item:last-child{ border-bottom: none; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
+  .label { line-height: 1.4; }
+  .controls { display:flex; gap:8px; align-items:center; }
+  .toggle { display:inline-flex; border:1px solid var(--border); border-radius: 999px; overflow:hidden; }
+  .toggle input { display:none; }
+  .toggle label { padding:6px 10px; cursor:pointer; font-size:12px; color: var(--muted); }
+  .toggle input:checked + label { background: var(--accent); color:white; }
+  .notes-wrap { margin-top: 6px; }
+  textarea.notes { width: 100%; min-height: 56px; background: #0e1523; color: var(--ink); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+  .notes-wrap.disabled textarea { background: var(--disabled); color: #7b8aa0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .dim { opacity: .5; }
+  .progress { height:10px; background:#0e1523; border:1px solid var(--border); border-radius:999px; overflow:hidden; }
+  .progress > div { height:100%; width:0; background:linear-gradient(90deg, var(--bad), var(--warn), var(--ok)); transition: width .3s ease; }
+  .badge { display:inline-block; padding:4px 8px; border-radius:8px; font-size:12px; border:1px solid var(--border); }
+  .pass { color: #16a34a; }
+  .fail { color: #ef4444; }
+  #err { white-space: pre-wrap; color:#ffb4b4; font-size:13px; margin:8px 0; }
+  /* Modal */
+  .modal-backdrop { position: fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index: 50; }
+  .modal { width: min(920px, 96vw); max-height: 80vh; overflow:auto; background: var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; }
+  .modal h3 { margin:0 0 8px; }
+  .table { width:100%; border-collapse: collapse; }
+  .table th, .table td { border-bottom: 1px solid var(--border); padding: 8px; text-align:left; font-size: 14px; }
+  .table tr:hover { background: #0e1523; }
+  .row-actions { display:flex; gap:8px; }
+  .search { display:flex; gap:10px; margin-bottom:10px; align-items:center; }
+  .search input { flex:1; background: var(--bg); border:1px solid var(--border); color:var(--ink); padding:8px 10px; border-radius:10px; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-row">
+      <div class="left">
+        <strong>Pre‑Buy Checklist:</strong>
+        <input id="company" type="text" placeholder="Company name" list="companyList">
+        <datalist id="companyList"></datalist>
+        <input id="asof" type="date">
+        <select id="bizModel" title="Business Model">
+          <option value="b2b">B2B</option>
+          <option value="b2c">B2C</option>
+        </select>
+        <select id="recentSel" title="Recent 5">
+          <option value="">Recent (5)</option>
+        </select>
+      </div>
+      <button class="btn" id="savedBtn">Saved</button>
+      <button class="btn primary" id="saveBtn">Save</button>
+      <button class="btn" id="loadBtn">Load</button>
+      <button class="btn" id="exportBtn">Export JSON</button>
+      <label class="btn"><input id="importFile" type="file" accept="application/json" style="display:none;">Import JSON</label>
+      <button class="btn" id="printBtn">Print / PDF</button>
+      <div class="stat" id="stat">
+        <div><span id="scoreTxt">0%</span> • <span id="decisionTxt" class="badge">No decision</span></div>
+        <div class="progress" style="margin-top:6px;"><div id="progbar"></div></div>
+      </div>
+    </div>
+    <div id="err"></div>
+  </div>
+
+  <div class="wrap" id="app"></div>
+
+  <!-- Saved Entries Modal -->
+  <div id="savedModal" class="modal-backdrop">
+    <div class="modal">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <h3>Saved entries on this browser</h3>
+        <button class="btn" id="closeModal">Close</button>
+      </div>
+      <div class="search">
+        <input id="savedSearch" type="text" placeholder="Search company or date (YYYY-MM-DD)">
+        <span class="small muted" id="savedCount"></span>
+      </div>
+      <table class="table" id="savedTable">
+        <thead>
+          <tr><th>Company</th><th>Date</th><th>Score</th><th>Decision</th><th>Saved</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+// constants
+const PREFIX = 'prebuy_checklist_';
+const NOTES_NONE = 'none', NOTES_ALWAYS = 'always', NOTES_POS = 'positive';
+
+// factories
+function posneg(id, text, notesMode = NOTES_NONE) { return { id, kind: 'posneg', text, notesMode }; }
+function notesItem(id, text) { return { id, kind: 'notes', text }; }
+function categories(idBase, opts, maxTicks=2) { return { id: idBase, kind: 'categories', options: opts, max: maxTicks }; }
+function finalDecision() { return { id: 'final', kind: 'final' }; }
+
+// model
+const dataModel = {
+  levels: [
+    { id:'L0', title:"Level 0: Business Understanding (≥ 200 words)", include:true, countsForScore:false,
+      groups:[ { title:null, items:[ notesItem('l0-understanding', "Understood the company work in simple words and write it down not less then 200 words") ] } ] },
+    { id:'L1', title:"Level 1: Screener.in Analysis", include:true, countsForScore:true,
+      groups:[
+        { title:"P&L", items:[
+          posneg('l1-pl-sales-ebitda-15', "Sales & EBITDA should be greater then 15% (last 3 quarters)."),
+          posneg('l1-pl-de-05', "Debt/Equity < 0.5"),
+          posneg('l1-pl-pledge', "Promoter pledging (Positive = None)"),
+          posneg('l1-pl-peg-15', "PEG < 1.5 (cheap vs growth)."),
+          posneg('l1-pl-pe-vs-industry', "Valuation : Company Vs Indutry PE < 1.5"),
+          posneg('l1-pl-not-downtrend', "Company should not be in a downtrend."),
+          posneg('l1-pl-raw-peak', "Raw Material Prices should not be at its Peak"),
+          posneg('l1-pl-opm-peak', "OPM% Should not be at its peak"),
+          posneg('l1-pl-depr-irreg', "Depreciation Irregularities/fudging"),
+          posneg('l1-pl-high-other', "High other expenses is a red flag."),
+        ]},
+        { title:"Balance sheet", items:[
+          posneg('l1-bs-equity-stability', "Equity Capital Stability"),
+          posneg('l1-bs-cwip-alert', "CWIP > Fixed Asset. → Check if future capex could impact EBITDA; identify the segment receiving it.", NOTES_ALWAYS),
+        ]},
+        { title:"Cash flow", items:[
+          posneg('l1-cf-cfo-positive-stable', "CFO should be +ve and stable as compare to peers for last 3 years"),
+          posneg('l1-cf-cfo-ebitda', "CFO/EBITDA (B2B ≥ 50% | B2C ≥ 70%)"),
+          posneg('l1-cf-netcash-positive', "Net Cash Flow must be +ve"),
+          posneg('l1-cf-ccc-stable', "CCC must be stable and less as compare to peers", NOTES_POS),
+        ]},
+      ]},
+    { id:'L2', title:"Level 2: Technical Analysis", include:true, countsForScore:true,
+      groups:[ { title:null, items:[
+        posneg('l2-not-downtrend', "Should not be in a downtrend"),
+        posneg('l2-golden-cross', "Golden Crossover 200EMA by 50 EMA daily chart (+ve sign)"),
+        posneg('l2-stage2', "Starting of stage 2 (Ideal)"),
+        posneg('l2-sector-trend', "Sector Trend (Use Ratio Chart Analysis)", NOTES_ALWAYS),
+      ] } ]},
+    { id:'L3', title:"Level 3: Peter Lynch Analysis", include:true, countsForScore:true,
+      groups:[
+        { title:"Which Category does it belong? (max 2)", items:[ categories('l3-cat', ["Stalwart","Cyclical","Asset Play","Slow growers","Fast Growers","Turnaround"], 2) ]},
+        { title:"Should not be related to following options:", items:[
+          posneg('l3-nextbigthing', "Next Big thing"),
+          posneg('l3-concentrated-customers', "Concentrated customers", NOTES_POS),
+          posneg('l3-whisper', "Whisper / Social Media Darling"),
+          posneg('l3-diworsification', "Too much diworsification"),
+        ]},
+        { title:"Good if we can related to below option", items:[
+          posneg('l3-sound-dull', "Sound Dull in name or business type"),
+          posneg('l3-niche', "Niche", NOTES_POS),
+          posneg('l3-moat', "Moat", NOTES_POS),
+          posneg('l3-spinoff', "SpinOff"),
+        ]},
+      ]},
+    { id:'L4', title:"Level 4: AI prompt Analysis", include:true, countsForScore:true,
+      groups:[ { title:null, items:[ posneg('l4-complete', "AI prompt Analysis", NOTES_ALWAYS) ] } ]},
+    { id:'L5', title:"Level 5: Red Flags Analysis", include:true, countsForScore:true,
+      groups:[ { title:null, items:[
+        posneg('l5-volume-led', "Is it a volume led growth?."),
+        posneg('l5-tax-dispute', "Tax dispute", NOTES_POS),
+        posneg('l5-tax-diff', "If Taxes in CFO and in P&L showing huge difference then it is red flag"),
+        posneg('l5-depr-irreg', "Depreciation Irregularities", NOTES_POS),
+        posneg('l5-goodwill', "High goodwill percentage in a Asset", NOTES_POS),
+        posneg('l5-auditor', "Auditor resign frequently", NOTES_POS),
+        posneg('l5-misc-exp', "Miscellaneous expense in consolidated audit report need to checked, if high then we mark it as alert", NOTES_POS),
+        posneg('l5-loan-to-prom', "Company giving loans to promoters", NOTES_POS),
+        posneg('l5-loan-from-prom', "Company taking loans from its Promoters at high interest rate", NOTES_POS),
+        posneg('l5-subsidiary', "Company have subsidiary with pvt ltd company in the same field/industry. example cummins.", NOTES_POS),
+        posneg('l5-excess-cash', "Excessive cash but not giving to shareholders for a long time instead putting in investment", NOTES_POS),
+        posneg('l5-rpt', "Too much Related party Transaction", NOTES_POS),
+        posneg('l5-low-cfo-ebitda', "Low CFO/EBIDTA", NOTES_POS),
+        posneg('l5-walk-talk', "Did Management walk the Talk", NOTES_POS),
+        posneg('l5-govt-control', "Too much Government control", NOTES_POS),
+        posneg('l5-cyclical-rm', "Is Material / Raw material cost cyclical", NOTES_POS),
+        posneg('l5-depr-irreg-dup', "Irregularities in Depreciation", NOTES_POS),
+        posneg('l5-exceptional', "how often exceptional item introduced", NOTES_POS),
+      ] } ]},
+    { id:'L6', title:"Level 6", include:true, countsForScore:true,
+      groups:[ { title:null, items:[
+        posneg('l6-bbb', "Bull/ Base / Bear Scenaroio", NOTES_ALWAYS),
+        posneg('l6-rdcf', "Reverse DCF result", NOTES_ALWAYS),
+        posneg('l6-valuation', "Valuation", NOTES_ALWAYS),
+      ] } ]},
+    { id:'FINAL', title:"Final Decision (auto based on marks)", include:true, countsForScore:false,
+      groups:[ { title:null, items:[ finalDecision() ] } ]},
+  ]
+};
+
+// DOM helpers
+function el(tag, attrs={}, children=[]) {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v]) => { if (k === 'class') e.className = v; else if (k === 'for') e.htmlFor = v; else e.setAttribute(k, v); });
+  (Array.isArray(children) ? children : [children]).forEach(c => { if (typeof c === 'string') e.appendChild(document.createTextNode(c)); else if (c) e.appendChild(c); });
+  return e;
+}
+
+// Rendering
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  dataModel.levels.forEach(level => {
+    const card = el('div', {class:'card', id:`card-${level.id}`});
+    const head = el('div', {class:'level-head'});
+    const levelToggle = el('input', {type:'checkbox', id:`toggle-${level.id}`});
+    levelToggle.checked = level.include;
+    levelToggle.addEventListener('change', () => { level.include = levelToggle.checked; card.classList.toggle('dim', !level.include); saveLocal('auto'); updateScore(); });
+    head.appendChild(levelToggle);
+    head.appendChild(el('div', {class:'level-title'}, level.title));
+    head.appendChild(el('span', {class:'pill small muted'}, level.countsForScore ? 'Counts for score' : 'Not scored'));
+    card.appendChild(head);
+    if (!level.include) card.classList.add('dim');
+
+    level.groups.forEach(group => {
+      if (group.title) card.appendChild(el('div', {class:'group-title'}, group.title));
+      group.items.forEach(item => card.appendChild(renderItem(item)));
+    });
+    app.appendChild(card);
+  });
+
+  document.getElementById('company').addEventListener('input', onHeaderChange);
+  document.getElementById('asof').addEventListener('input', onHeaderChange);
+  document.getElementById('bizModel').addEventListener('change', () => { updateCFOEBITDALabel(); saveLocal('auto'); });
+
+  // toolbar buttons
+  document.getElementById('savedBtn').addEventListener('click', openSavedModal);
+  document.getElementById('saveBtn').addEventListener('click', saveLocal);
+  document.getElementById('loadBtn').addEventListener('click', () => {
+    if (!getCompany() || !getDateStr()) { openSavedModal(); return; }
+    loadLocal();
+  });
+  document.getElementById('exportBtn').addEventListener('click', exportJSON);
+  document.getElementById('importFile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) importJSON(f); e.target.value=''; });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  document.getElementById('recentSel').addEventListener('change', onRecentSelect);
+
+  onHeaderChange();
+  updateCFOEBITDALabel();
+  updateScore();
+  buildCompanyDatalist();
+  buildRecentDropdown();
+}
+
+// Render item
+function renderItem(item) {
+  if (item.kind === 'notes') {
+    const wrap = el('div', {class:'item'});
+    const row = el('div', {class:'row'});
+    row.appendChild(el('div', {class:'label', id:`label-${item.id}`}, item.text));
+    row.appendChild(el('div', {class:'controls'}, el('span', {class:'muted small'}, 'Long description')));
+    wrap.appendChild(row);
+    const notesWrap = el('div', {class:'notes-wrap'});
+    const ta = el('textarea', {class:'notes', id:`notes-${item.id}`, placeholder:'Write your 200+ words…'});
+    ta.addEventListener('input', () => saveLocal('auto'));
+    notesWrap.appendChild(ta);
+    wrap.appendChild(notesWrap);
+    return wrap;
+  }
+  if (item.kind === 'categories') {
+    const wrap = el('div', {class:'item'});
+    const row = el('div', {class:'row'});
+    row.appendChild(el('div', {class:'label', id:`label-${item.id}`}, "Which Category does it belong? (max 2)"));
+    const ctr = el('div', {class:'controls'});
+    item.options.forEach((opt, idx) => {
+      const id = `${item.id}-${idx}`;
+      const cb = el('input', {type:'checkbox', id});
+      cb.addEventListener('change', () => enforceMaxCategories(item));
+      ctr.appendChild(el('label', {class:'small'}, [cb, ' ', opt]));
+    });
+    row.appendChild(ctr);
+    wrap.appendChild(row);
+    return wrap;
+  }
+  if (item.kind === 'final') {
+    const wrap = el('div', {class:'item'});
+    const row = el('div', {class:'row'});
+    row.appendChild(el('div', {class:'label'}, "Decision (auto):"));
+    const ctr = el('div', {class:'controls'});
+    const buy = el('input', {type:'checkbox', id:'final-buy', disabled:'disabled'});
+    const nobuy = el('input', {type:'checkbox', id:'final-nobuy', disabled:'disabled'});
+    ctr.appendChild(el('label', {class:'small'}, [buy, ' ', 'Proceed to Buy']));
+    ctr.appendChild(el('label', {class:'small'}, [nobuy, ' ', 'Do Not Buy']));
+    row.appendChild(ctr);
+    wrap.appendChild(row);
+    const rationale = el('div', {class:'notes-wrap'});
+    const ta = el('textarea', {class:'notes', id:'final-rationale', placeholder:'Why buy / not buy in a few lines…'});
+    ta.addEventListener('input', () => saveLocal('auto'));
+    rationale.appendChild(ta);
+    wrap.appendChild(rationale);
+    return wrap;
+  }
+
+  // pos/neg item
+  const wrap = el('div', {class:'item'});
+  const row = el('div', {class:'row'});
+  row.appendChild(el('div', {class:'label', id:`label-${item.id}`}, item.text));
+  const ctr = el('div', {class:'controls'});
+  const tg = el('div', {class:'toggle', id:`toggle-${item.id}`});
+
+  const idOff = `${item.id}-off`, idPos = `${item.id}-pos`, idNeg = `${item.id}-neg`;
+  const rOff = el('input', {type:'radio', name:`state-${item.id}`, id:idOff, checked:true});
+  const lOff = el('label', {'for':idOff, title:'Not set'}, '—');
+  const rPos = el('input', {type:'radio', name:`state-${item.id}`, id:idPos});
+  const lPos = el('label', {'for':idPos, title:'Positive'}, '✓');
+  const rNeg = el('input', {type:'radio', name:`state-${item.id}`, id:idNeg});
+  const lNeg = el('label', {'for':idNeg, title:'Negative'}, '✗');
+
+  tg.appendChild(rOff); tg.appendChild(lOff);
+  tg.appendChild(rPos); tg.appendChild(lPos);
+  tg.appendChild(rNeg); tg.appendChild(lNeg);
+  ctr.appendChild(tg);
+  row.appendChild(ctr);
+  wrap.appendChild(row);
+
+  let notesWrap = null, notesArea = null;
+  if (item.notesMode !== NOTES_NONE) {
+    notesWrap = el('div', {class:'notes-wrap', id:`nw-${item.id}`});
+    notesArea = el('textarea', {class:'notes', id:`notes-${item.id}`, placeholder:'Description/Notes… (auto-saved)'});
+    notesArea.addEventListener('input', () => saveLocal('auto'));
+    notesWrap.appendChild(notesArea);
+    wrap.appendChild(notesWrap);
+  }
+
+  const applyNotesRules = () => {
+    if (!notesWrap) return;
+    const isPos = rPos.checked, isNeg = rNeg.checked, isOff = rOff.checked;
+    if (item.notesMode === NOTES_ALWAYS) { notesWrap.style.display = ''; notesArea.disabled = !isOff; notesWrap.classList.toggle('disabled', !isOff); }
+    else if (item.notesMode === NOTES_POS) { notesWrap.style.display = isPos ? '' : 'none'; notesArea.disabled = !isPos; notesWrap.classList.toggle('disabled', !isPos); }
+  };
+  [rOff, rPos, rNeg].forEach(r => r.addEventListener('change', () => { applyNotesRules(); saveLocal('auto'); updateScore(); }));
+  applyNotesRules();
+  return wrap;
+}
+
+// Categories max-2
+function enforceMaxCategories(item) {
+  const boxes = Array.from(document.querySelectorAll(`[id^="${item.id}-"]`)).filter(el => el.type === 'checkbox');
+  const checked = boxes.filter(b => b.checked);
+  if (checked.length > item.max) { checked[checked.length - 1].checked = false; }
+  saveLocal('auto'); updateScore();
+}
+
+// Header helpers
+function getCompany() { return (document.getElementById('company').value || '').trim(); }
+function getDateStr() {
+  const v = document.getElementById('asof').value;
+  if (v) return v;
+  const d = new Date(); const m = String(d.getMonth()+1).padStart(2,'0'); const day = String(d.getDate()).padStart(2,'0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+function getKey() {
+  const name = getCompany() || 'default'; const date = getDateStr();
+  return PREFIX + name.toLowerCase().replace(/[^a-z0-9]+/g,'_') + '_' + date;
+}
+function onHeaderChange() {
+  const name = getCompany() || 'Company'; const dt = getDateStr();
+  document.title = `${name} ${dt} – Pre‑Buy Checklist`; saveLocal('auto');
+}
+function updateCFOEBITDALabel() {
+  const model = document.getElementById('bizModel').value;
+  const elLabel = document.getElementById('label-l1-cf-cfo-ebitda');
+  if (elLabel) elLabel.textContent = model === 'b2b' ? 'CFO/EBITDA (B2B) must be ≥ 70%' : 'CFO/EBITDA (B2C) must be ≥ 50%';
+}
+
+// State & Score
+function collectState() {
+  const st = { company:getCompany(), asof:getDateStr(), bizModel:document.getElementById('bizModel').value, levels:{}, items:{}, notes:{}, categories:[], rationale: document.getElementById('final-rationale') ? document.getElementById('final-rationale').value : '', ts: Date.now() };
+  dataModel.levels.forEach(level => {
+    st.levels[level.id] = !!document.getElementById(`toggle-${level.id}`)?.checked;
+    level.groups.forEach(group => group.items.forEach(item => {
+      if (item.kind === 'posneg') {
+        const rPos = document.getElementById(`${item.id}-pos`), rNeg = document.getElementById(`${item.id}-neg`);
+        const state = rPos?.checked ? 'pos' : (rNeg?.checked ? 'neg' : 'off'); st.items[item.id] = state;
+        const ta = document.getElementById(`notes-${item.id}`); if (ta) st.notes[item.id] = ta.value || '';
+      } else if (item.kind === 'notes') {
+        const ta = document.getElementById(`notes-${item.id}`); st.notes[item.id] = ta ? ta.value : '';
+      } else if (item.kind === 'categories') {
+        const boxes = Array.from(document.querySelectorAll(`[id^="${item.id}-"]`)).filter(el => el.type === 'checkbox');
+        st.categories = boxes.map((b, idx) => b.checked ? item.options[idx] : null).filter(Boolean);
+      }
+    }));
+  });
+  return st;
+}
+function applyState(st) {
+  document.getElementById('company').value = st.company || '';
+  document.getElementById('asof').value = st.asof || '';
+  document.getElementById('bizModel').value = st.bizModel || 'b2b';
+  dataModel.levels.forEach(level => {
+    const on = st.levels?.[level.id]; const toggle = document.getElementById(`toggle-${level.id}`);
+    if (toggle) { toggle.checked = on !== false; level.include = toggle.checked; }
+    document.getElementById(`card-${level.id}`)?.classList.toggle('dim', !toggle.checked);
+    level.groups.forEach(group => group.items.forEach(item => {
+      if (item.kind === 'posneg') {
+        const state = st.items?.[item.id] || 'off';
+        const rOff = document.getElementById(`${item.id}-off`), rPos = document.getElementById(`${item.id}-pos`), rNeg = document.getElementById(`${item.id}-neg`);
+        if (rOff && rPos && rNeg) { rOff.checked = state === 'off'; rPos.checked = state === 'pos'; rNeg.checked = state === 'neg'; }
+        const ta = document.getElementById(`notes-${item.id}`); if (ta && st.notes && (item.id in st.notes)) ta.value = st.notes[item.id];
+        const wrap = document.getElementById(`nw-${item.id}`);
+        if (wrap) { const isPos = rPos.checked, isOff = rOff.checked;
+          if (item.notesMode === NOTES_ALWAYS) { wrap.style.display = ''; if (ta){ ta.disabled = !isOff; wrap.classList.toggle('disabled', !isOff); } }
+          else if (item.notesMode === NOTES_POS) { wrap.style.display = isPos ? '' : 'none'; if (ta) { ta.disabled = !isPos; wrap.classList.toggle('disabled', !isPos); } }
+        }
+      } else if (item.kind === 'notes') {
+        const ta = document.getElementById(`notes-${item.id}`); if (ta && st.notes && (item.id in st.notes)) ta.value = st.notes[item.id];
+      } else if (item.kind === 'categories') {
+        const boxes = Array.from(document.querySelectorAll(`[id^="${item.id}-"]`)).filter(el => el.type === 'checkbox');
+        boxes.forEach((b, idx) => { b.checked = st.categories?.includes(item.options[idx]) || false; });
+      }
+    }));
+  });
+  document.getElementById('final-rationale') && (document.getElementById('final-rationale').value = st.rationale || '');
+  onHeaderChange(); updateCFOEBITDALabel(); updateScore();
+}
+
+function computeScoreDOM() {
+  let pos = 0, neg = 0;
+  dataModel.levels.forEach(level => {
+    if (!level.include || !level.countsForScore) return;
+    level.groups.forEach(group => group.items.forEach(item => {
+      if (item.kind === 'posneg') {
+        const s = document.querySelector(`input[name="state-${item.id}"]:checked`);
+        if (!s) return;
+        if (s.id.endsWith('-pos')) pos += 1;
+        else if (s.id.endsWith('-neg')) neg += 1;
+      }
+    }));
+  });
+  const total = pos + neg; const pct = total ? Math.round((pos / total) * 100) : 0;
+  return { pos, neg, total, pct };
+}
+function updateScore() {
+  const {pos, neg, total, pct} = computeScoreDOM();
+  document.getElementById('scoreTxt').textContent = `${pct}% (${pos}/${total})`;
+  const decision = pct > 70 ? 'Proceed to Buy' : (total === 0 ? 'No decision' : 'Do Not Buy');
+  const decisionTxt = document.getElementById('decisionTxt'); decisionTxt.textContent = decision;
+  decisionTxt.className = 'badge ' + (decision === 'Proceed to Buy' ? 'pass' : (decision === 'Do Not Buy' ? 'fail' : ''));
+  const answered = total; const possible = countPossible(); const pctDone = possible ? Math.round((answered / possible) * 100) : 0;
+  document.getElementById('progbar').style.width = pctDone + '%';
+  const buy = document.getElementById('final-buy'), nobuy = document.getElementById('final-nobuy');
+  if (buy && nobuy) { buy.checked = decision === 'Proceed to Buy'; nobuy.checked = decision === 'Do Not Buy'; }
+}
+function countPossible() {
+  let cnt = 0; dataModel.levels.forEach(level => { if (!level.include || !level.countsForScore) return;
+    level.groups.forEach(group => group.items.forEach(item => { if (item.kind === 'posneg') cnt += 1; })); });
+  return cnt;
+}
+
+// Modal: Saved entries
+function openSavedModal() {
+  const modal = document.getElementById('savedModal');
+  const close = document.getElementById('closeModal');
+  const tbody = document.querySelector('#savedTable tbody');
+  const search = document.getElementById('savedSearch');
+  const count = document.getElementById('savedCount');
+
+  const draws = () => {
+    const q = (search.value || '').toLowerCase();
+    const items = scanSaves().filter(it => `${it.company} ${it.asof}`.toLowerCase().includes(q));
+    tbody.innerHTML = '';
+    items.forEach(it => {
+      const tr = document.createElement('tr');
+      tr.appendChild(el('td', {}, it.company || '—'));
+      tr.appendChild(el('td', {}, it.asof || '—'));
+      tr.appendChild(el('td', {}, (it.pct !== null ? it.pct + '%' : '—')));
+      tr.appendChild(el('td', {}, it.decision || '—'));
+      tr.appendChild(el('td', {}, it.savedText));
+      const actions = el('td', {}, el('div', {class:'row-actions'}, [
+        (() => { const b=el('button',{class:'btn'},'Load'); b.addEventListener('click', () => { applyState(it.state); modal.style.display='none'; toast('Loaded ✓'); buildRecentDropdown(); }); return b; })(),
+        (() => { const b=el('button',{class:'btn'},'Delete'); b.addEventListener('click', () => { localStorage.removeItem(it.key); draws(); buildCompanyDatalist(); buildRecentDropdown(); toast('Deleted'); }); return b; })(),
+      ]));
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
+    count.textContent = items.length + ' item' + (items.length===1?'':'s');
+  };
+
+  draws();
+  search.oninput = draws;
+  modal.style.display = 'flex';
+  close.onclick = () => { modal.style.display = 'none'; };
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+}
+
+function scanSaves() {
+  const arr = [];
+  for (let i=0; i<localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith(PREFIX)) continue;
+    try {
+      const raw = localStorage.getItem(key);
+      const st = JSON.parse(raw);
+      const {pct, decision} = computeScoreFromState(st);
+      const savedText = st.ts ? new Date(st.ts).toLocaleString() : '—';
+      arr.push({ key, company: st.company || '', asof: st.asof || '', pct: (pct===null?null:pct), decision, savedText, state: st, ts: st.ts || 0 });
+    } catch {}
+  }
+  arr.sort((a,b) => (b.ts - a.ts) || (b.asof || '').localeCompare(a.asof || ''));
+  return arr;
+}
+
+function computeScoreFromState(st) {
+  try {
+    let pos=0, neg=0;
+    dataModel.levels.forEach(level => {
+      const include = (st.levels && level.id in st.levels) ? !!st.levels[level.id] : true;
+      if (!include || !level.countsForScore) return;
+      level.groups.forEach(group => group.items.forEach(item => {
+        if (item.kind !== 'posneg') return;
+        const s = st.items ? st.items[item.id] : 'off';
+        if (s === 'pos') pos++; else if (s === 'neg') neg++;
+      }));
+    });
+    const total = pos + neg;
+    const pct = total ? Math.round((pos / total) * 100) : null;
+    const decision = (pct === null) ? 'No decision' : (pct > 70 ? 'Proceed to Buy' : 'Do Not Buy');
+    return {pct, decision};
+  } catch { return {pct:null, decision:'—'}; }
+}
+
+function buildCompanyDatalist() {
+  const dlist = document.getElementById('companyList');
+  const names = new Set(scanSaves().map(x => x.company).filter(Boolean));
+  dlist.innerHTML = '';
+  Array.from(names).sort((a,b)=>a.localeCompare(b)).forEach(name => {
+    const opt = document.createElement('option'); opt.value = name; dlist.appendChild(opt);
+  });
+}
+
+function buildRecentDropdown() {
+  const sel = document.getElementById('recentSel');
+  const items = scanSaves().slice(0,5);
+  sel.innerHTML = '<option value="">Recent (5)</option>';
+  items.forEach(it => {
+    const label = `${it.company || '—'} — ${it.asof || '—'} — ${it.pct !== null ? it.pct + '%' : '—'} ${it.decision || ''}`;
+    const opt = document.createElement('option');
+    opt.value = it.key; opt.textContent = label;
+    sel.appendChild(opt);
+  });
+}
+
+function onRecentSelect() {
+  const sel = document.getElementById('recentSel');
+  const key = sel.value;
+  if (!key) return;
+  const raw = localStorage.getItem(key);
+  if (!raw) { toast('Entry missing'); buildRecentDropdown(); sel.value = ''; return; }
+  try { const st = JSON.parse(raw); applyState(st); toast('Loaded ✓'); } catch { toast('Load error'); }
+  sel.value = ''; // reset to placeholder
+}
+
+// Save / Load / Export / Import / Toast
+function saveLocal(mode='manual') {
+  if (!getCompany() || !document.getElementById('asof').value) { toast('Enter company & date'); return; }
+  const key = getKey(); const st = collectState();
+  localStorage.setItem(key, JSON.stringify(st)); toast(mode === 'auto' ? 'Saved' : 'Saved ✓'); buildCompanyDatalist(); buildRecentDropdown();
+}
+function loadLocal() {
+  const key = getKey(); const raw = localStorage.getItem(key);
+  if (!raw) { toast('No saved data for this company/date'); return; }
+  try { applyState(JSON.parse(raw)); toast('Loaded ✓'); } catch(e){ toast('Load error'); }
+}
+function exportJSON() {
+  const st = collectState();
+  const name = (st.company || 'company').replace(/[^a-z0-9]+/gi,'_'); const dt = (st.asof || '').replace(/[^0-9]/g,'');
+  const blob = new Blob([JSON.stringify(st, null, 2)], {type: 'application/json'}); const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `prebuy_${name}_${dt}.json`; document.body.appendChild(a); a.click(); a.remove();
+}
+function importJSON(file) {
+  const reader = new FileReader();
+  reader.onload = e => { try { const state = JSON.parse(e.target.result); applyState(state); saveLocal('auto'); toast('Imported ✓'); buildRecentDropdown(); } catch(err) { document.getElementById('err').textContent = 'Import error'; } };
+  reader.readAsText(file);
+}
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'toast';
+    t.style.position = 'fixed'; t.style.bottom = '18px'; t.style.right = '18px';
+    t.style.background = 'rgba(15,23,42,.98)'; t.style.border = '1px solid var(--border)'; t.style.color = 'var(--ink)';
+    t.style.padding = '10px 12px'; t.style.borderRadius = '10px'; t.style.boxShadow = '0 10px 30px rgba(0,0,0,.3)'; t.style.fontSize = '13px';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.style.opacity = '1'; setTimeout(()=>{ t.style.opacity = '0'; }, 1200);
+}
+
+// Boot
+window.addEventListener('error', (e) => { const div = document.getElementById('err'); div.textContent = 'Error: ' + e.message; });
+document.addEventListener('DOMContentLoaded', () => { render(); });
+</script>
+</body>
+</html>
